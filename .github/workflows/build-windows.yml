@@ -18,10 +18,10 @@ jobs:
       VCPKG_ROOT: D:\a\vcpkg\vcpkg
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Cache vcpkg (paquets binaires)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: D:\a\vcpkg\archives
           key: vcpkg-ffmpeg-${{ runner.os }}-9.0
