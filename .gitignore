@@ -1,0 +1,33 @@
+# ─── Build ────────────────────────────────────────────────────────────
+build/
+build_debug/
+build_*/
+CMakeCache.txt
+CMakeFiles/
+CMakeSettings.json
+cmake_install.cmake
+*.vcxproj
+*.vcxproj.filters
+*.sln
+*.obj
+*.pdb
+*.idb
+*.exp
+*.lib
+*.res
+*.tlog/
+.vs/
+
+# ─── Logs / artefacts de debug ──────────────────────────────────────
+*.log
+build_*.txt
+nul
+aqp_*.log
+
+# ─── Divers ─────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+Thumbs.db
+Desktop.ini
+capture_*.png
+spec_*.png

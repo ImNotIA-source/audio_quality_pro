@@ -1,0 +1,65 @@
+name: Build Windows Release
+
+# Déclenchement : push d'une tag v* (ex. v2.3.0) ou lancement manuel
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    env:
+      # vcpkg est pré-installé sur les runners GitHub (windows-latest)
+      VCPKG_ROOT: D:\a\vcpkg\vcpkg
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache vcpkg (paquets binaires)
+        uses: actions/cache@v4
+        with:
+          path: D:\a\vcpkg\archives
+          key: vcpkg-ffmpeg-${{ runner.os }}-9.0
+          restore-keys: |
+            vcpkg-ffmpeg-${{ runner.OS }}-
+
+      - name: Installer FFmpeg (dynamique, x64-windows)
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_ROOT\vcpkg.exe" install ffmpeg:x64-windows --disable-metrics
+
+      - name: Configuration CMake
+        shell: pwsh
+        run: |
+          cmake -B build -A x64 -S . -DVCPKG_ROOT="$env:VCPKG_ROOT"
+
+      - name: Compilation (Release)
+        shell: pwsh
+        run: |
+          cmake --build build --config Release
+
+      - name: Empaquetage (exe + DLLs + licences)
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path src/audio_quality.h -Pattern 'AQP_VERSION\s+"([^"]+)"').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/Release/audio_quality_pro.exe -Destination dist/
+          Get-ChildItem build/Release/*.dll | Copy-Item -Destination dist/
+          Copy-Item LICENSE -Destination dist/
+          Copy-Item README.md -Destination dist/
+          Copy-Item THIRD_PARTY_LICENSES.md -Destination dist/
+          Compress-Archive -Path dist/* -DestinationPath "audio_quality_pro-$ver-windows-x64.zip"
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Publier la GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: audio_quality_pro-*-windows-x64.zip
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
