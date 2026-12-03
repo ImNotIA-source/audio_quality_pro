@@ -20,21 +20,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Préparer vcpkg (install si absent de l'image du runner)
+      - name: Préparer vcpkg (détecte l'emplacement sur l'image du runner)
         shell: pwsh
         run: |
-          if (-not (Test-Path "$env:VCPKG_ROOT\vcpkg.exe")) {
+          # Image 2026 : vcpkg en C:\vcpkg (variable VCPKG_INSTALLATION_ROOT)
+          # Images plus anciennes : D:\a\vcpkg\vcpkg
+          $candidates = @()
+          if ($env:VCPKG_INSTALLATION_ROOT) { $candidates += $env:VCPKG_INSTALLATION_ROOT }
+          $candidates += @("C:\vcpkg", "D:\a\vcpkg\vcpkg")
+          $root = $candidates | ForEach-Object { if (Test-Path (Join-Path $_ "vcpkg.exe")) { $_ } } | Select-Object -First 1
+          if (-not $root) {
             Write-Host "vcpkg absent de l'image du runner — installation depuis le dépôt officiel..."
-            git clone --depth 1 https://github.com/microsoft/vcpkg D:\vcpkg
-            & D:\vcpkg\bootstrap-vcpkg.exe
-            Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=D:\vcpkg"
+            git clone --depth 1 https://github.com/microsoft/vcpkg C:\vcpkg
+            & C:\vcpkg\bootstrap-vcpkg.exe
+            $root = "C:\vcpkg"
           }
-          & "$env:VCPKG_ROOT\vcpkg.exe" version
+          Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=$root"
+          Write-Host "VCPKG_ROOT = $root"
+          & (Join-Path $root "vcpkg.exe") version
 
       - name: Cache vcpkg (paquets binaires)
         uses: actions/cache@v6
         with:
           path: |
+            C:\vcpkg\archives
             D:\a\vcpkg\archives
             D:\vcpkg\archives
           key: vcpkg-ffmpeg-${{ runner.os }}-9.0
