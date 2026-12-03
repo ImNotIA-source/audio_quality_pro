@@ -14,19 +14,32 @@ jobs:
   build-windows:
     runs-on: windows-latest
     env:
-      # vcpkg est pré-installé sur les runners GitHub (windows-latest)
+      # vcpkg est pré-installé sur les runners GitHub (sinon installé à l'étape suivante)
       VCPKG_ROOT: D:\a\vcpkg\vcpkg
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Préparer vcpkg (install si absent de l'image du runner)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:VCPKG_ROOT\vcpkg.exe")) {
+            Write-Host "vcpkg absent de l'image du runner — installation depuis le dépôt officiel..."
+            git clone --depth 1 https://github.com/microsoft/vcpkg D:\vcpkg
+            & D:\vcpkg\bootstrap-vcpkg.exe
+            Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=D:\vcpkg"
+          }
+          & "$env:VCPKG_ROOT\vcpkg.exe" version
+
       - name: Cache vcpkg (paquets binaires)
         uses: actions/cache@v6
         with:
-          path: D:\a\vcpkg\archives
+          path: |
+            D:\a\vcpkg\archives
+            D:\vcpkg\archives
           key: vcpkg-ffmpeg-${{ runner.os }}-9.0
           restore-keys: |
-            vcpkg-ffmpeg-${{ runner.OS }}-
+            vcpkg-ffmpeg-${{ runner.os }}-
 
       - name: Installer FFmpeg (dynamique, x64-windows)
         shell: pwsh
